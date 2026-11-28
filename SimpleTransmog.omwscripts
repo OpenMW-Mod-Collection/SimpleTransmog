@@ -1,0 +1,5 @@
+MENU: scripts/SimpleTransmog/settingsMenu.lua
+GLOBAL: scripts/SimpleTransmog/settingsGlobal.lua
+
+GLOBAL: scripts/SimpleTransmog/global.lua
+PLAYER: scripts/SimpleTransmog/player.lua

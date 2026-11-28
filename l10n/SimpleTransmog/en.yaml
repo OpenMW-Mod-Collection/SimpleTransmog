@@ -1,0 +1,49 @@
+page_name: Simple Transmog
+page_desc: Change the appearance of your gear while keeping the original stats.
+
+settings_group_name: Settings
+settings_group_desc: Configure Simple Transmog behavior and controls.
+
+binding_open_ui_name: Open Transmog UI
+binding_open_ui_desc: Key/button used to open or close the Simple Transmog window.
+
+setting_consume_appearance_name: Consume appearance item
+setting_consume_appearance_desc: When enabled, the appearance item is consumed after a successful transmog if it comes from your inventory.
+
+
+setting_weapon_matching_name: Weapon matching
+setting_weapon_matching_desc: Controls which weapons can be used as appearance for another weapon. Armor and clothing always require the same type and slot.
+
+option_same_weapon_type: Same weapon type
+option_any_weapon: Any weapon
+
+mode_transmog: Transmog
+mode_revert: Revert
+label_base: Base
+label_appearance: Appearance
+label_transmogged_item: Transmogged item
+label_new_item_name: New item name
+button_create: Create
+button_revert: Revert
+button_cancel: Cancel
+
+status_select_base: Select a base item.
+status_select_appearance: Select an appearance item.
+status_select_transmogged: Select a transmogged item.
+status_no_items: No eligible items.
+status_applied: Transmog applied.
+status_reverted: Transmog reverted.
+status_error: Transmog failed.
+
+picker_name: Select item
+label_filter: Filter
+picker_filter_placeholder: Filter items
+yes: Yes
+no: No
+
+col_icon: ""
+col_name: Name
+col_type: Type
+col_enchanted: Enchanted
+col_weight: Weight
+col_value: Value
