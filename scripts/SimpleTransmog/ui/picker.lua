@@ -19,7 +19,6 @@ local l10n = core.l10n(config.l10nContext)
 local settings = settingsCache.new(storage.globalSection(config.settingsSectionKey), async)
 
 local LIST_SIZE = v2(420, 320)
-local ICON_SIZE = config.iconSize
 local PICKER_ROW_HEIGHT = 32
 local FILTER_WIDTH = LIST_SIZE.x - 72
 local FILTER_GAP = v2(6, 0)
@@ -29,10 +28,42 @@ local VERTICAL_PADDING = v2(0, 8)
 local theme = I.UIToolkit.getTheme()
 local FILTER_HEIGHT = (I.MWUI.templates.textNormal.props.textSize or theme.Sizes.textNormal)
     + 2 * (theme.Sizes.padding + theme.Sizes.border)
+local HEADER_HEIGHT = (I.MWUI.templates.textNormal.props.textSize or theme.Sizes.textNormal)
+    + 2 * theme.Sizes.padding
 local BUTTON_HEIGHT = FILTER_HEIGHT
+
+local SCROLL_WIDTH = 14
+local LIST_CONTENT_WIDTH = LIST_SIZE.x - SCROLL_WIDTH - theme.Sizes.standardGap
+    - 2 * (theme.Sizes.padding + theme.Sizes.border)
+
+local COLUMN_ICON_WIDTH = PICKER_ROW_HEIGHT
+local COLUMN_ENCHANTED_WIDTH = 1.5 * PICKER_ROW_HEIGHT
+local COLUMN_WEIGHT_WIDTH = 1.5 * PICKER_ROW_HEIGHT
+local COLUMN_VALUE_WIDTH = 2 * PICKER_ROW_HEIGHT
+local COLUMN_NAME_WIDTH = LIST_CONTENT_WIDTH - COLUMN_ICON_WIDTH
+    - COLUMN_ENCHANTED_WIDTH - COLUMN_WEIGHT_WIDTH - COLUMN_VALUE_WIDTH
+
+local HEADER_LABEL_KEYS = {
+    name = "col_name",
+    enchanted = "col_enchanted",
+    weight = "col_weight",
+    value = "col_value",
+}
+local SORT_KEYS = {
+    name = "name",
+    enchanted = "enchantedValue",
+    weight = "weight",
+    value = "value",
+}
+local sortColumn = "name"
+local sortAscending = true
+local headerLabels = {}
+local filterValue = ""
+local setSort
+
 local CONTENT_SIZE = v2(
     LIST_SIZE.x + HORIZONTAL_PADDING.x * 2,
-    LIST_SIZE.y + FILTER_HEIGHT + ROW_GAP.y + BUTTON_HEIGHT + ROW_GAP.y + VERTICAL_PADDING.y * 2
+    LIST_SIZE.y + FILTER_HEIGHT + HEADER_HEIGHT + BUTTON_HEIGHT + ROW_GAP.y * 3 + VERTICAL_PADDING.y * 2
 )
 
 local root
@@ -52,12 +83,51 @@ local function destroyPicker()
     list = nil
     filterEdit = nil
     allRows = nil
+    headerLabels = {}
+    filterValue = ""
+end
+
+local function sortRows()
+    if not allRows then return end
+
+    local key = SORT_KEYS[sortColumn]
+    table.sort(allRows, function(a, b)
+        local left, right = a[key], b[key]
+        if type(left) == "function" then left = left() end
+        if type(right) == "function" then right = right() end
+        if left == right then return tostring(a.id) < tostring(b.id) end
+        if sortAscending then return left < right end
+        return left > right
+    end)
+end
+
+local function headerText(column)
+    local text = l10n(HEADER_LABEL_KEYS[column])
+    if column == sortColumn then
+        text = text .. l10n(sortAscending and "sort_ascending" or "sort_descending")
+    end
+    return text
+end
+
+local function refreshHeaderLabels()
+    local changed = false
+    for column, layout in pairs(headerLabels) do
+        if layout and layout.props then
+            local text = headerText(column)
+            if layout.props.text ~= text then
+                layout.props.text = text
+                changed = true
+            end
+        end
+    end
+    if changed and root then root:update() end
 end
 
 local function applyFilter(value)
     if not list or not allRows then return end
+    filterValue = value or ""
 
-    local query = tostring(value or ""):lower():match("^%s*(.-)%s*$")
+    local query = tostring(filterValue):lower():match("^%s*(.-)%s*$")
     if query == "" then
         list:setItems(allRows)
         return
@@ -71,6 +141,21 @@ local function applyFilter(value)
         end
     end
     list:setItems(filtered)
+end
+
+setSort = function(column)
+    if not SORT_KEYS[column] then return end
+
+    if sortColumn == column then
+        sortAscending = not sortAscending
+    else
+        sortColumn = column
+        sortAscending = true
+    end
+
+    sortRows()
+    refreshHeaderLabels()
+    applyFilter(filterValue)
 end
 
 local function createFilter()
@@ -95,6 +180,51 @@ local function makeInterval(size)
     return {
         template = I.MWUI.templates.interval,
         props = { size = size },
+    }
+end
+
+local function makeHeaderCell(name, column, x, width, textAlignH)
+    return {
+        name = name,
+        template = I.MWUI.templates.textNormal,
+        props = {
+            text = headerText(column),
+            position = v2(x, 0),
+            size = v2(width, HEADER_HEIGHT),
+            autoSize = false,
+            textAlignV = ui.ALIGNMENT.Center,
+            textAlignH = textAlignH or ui.ALIGNMENT.Start,
+        },
+        events = {
+            mouseClick = async:callback(function()
+                if setSort then setSort(column) end
+            end),
+        },
+    }
+end
+
+local function buildHeaderRow()
+    local nameX = COLUMN_ICON_WIDTH
+    local enchantedX = nameX + COLUMN_NAME_WIDTH
+    local weightX = enchantedX + COLUMN_ENCHANTED_WIDTH
+    local valueX = weightX + COLUMN_WEIGHT_WIDTH
+
+    return {
+        name = "picker_header_row",
+        type = ui.TYPE.Widget,
+        props = {
+            size = v2(LIST_CONTENT_WIDTH, HEADER_HEIGHT),
+            position = v2(
+                HORIZONTAL_PADDING.x + theme.Sizes.padding + theme.Sizes.border,
+                VERTICAL_PADDING.y + FILTER_HEIGHT + ROW_GAP.y
+            ),
+        },
+        content = ui.content {
+            makeHeaderCell("picker_header_name", "name", nameX, COLUMN_NAME_WIDTH, ui.ALIGNMENT.Start),
+            makeHeaderCell("picker_header_enchanted", "enchanted", enchantedX, COLUMN_ENCHANTED_WIDTH, ui.ALIGNMENT.Center),
+            makeHeaderCell("picker_header_weight", "weight", weightX, COLUMN_WEIGHT_WIDTH, ui.ALIGNMENT.End),
+            makeHeaderCell("picker_header_value", "value", valueX, COLUMN_VALUE_WIDTH, ui.ALIGNMENT.End),
+        },
     }
 end
 
@@ -125,6 +255,7 @@ local function buildContent()
                         createFilter(),
                     },
                 },
+                buildHeaderRow(),
                 {
                     name = "picker_list_holder",
                     type = ui.TYPE.Widget,
@@ -132,7 +263,7 @@ local function buildContent()
                         size = LIST_SIZE,
                         position = v2(
                             HORIZONTAL_PADDING.x,
-                            VERTICAL_PADDING.y + FILTER_HEIGHT + ROW_GAP.y
+                            VERTICAL_PADDING.y + FILTER_HEIGHT + ROW_GAP.y + HEADER_HEIGHT + ROW_GAP.y
                         ),
                     },
                     content = ui.content { list.element },
@@ -146,7 +277,8 @@ local function buildContent()
                         size = v2(LIST_SIZE.x, BUTTON_HEIGHT),
                         position = v2(
                             HORIZONTAL_PADDING.x,
-                            VERTICAL_PADDING.y + FILTER_HEIGHT + ROW_GAP.y + LIST_SIZE.y + ROW_GAP.y
+                            VERTICAL_PADDING.y + FILTER_HEIGHT + ROW_GAP.y + HEADER_HEIGHT
+                                + ROW_GAP.y + LIST_SIZE.y + ROW_GAP.y
                         ),
                         align = ui.ALIGNMENT.End,
                         arrange = ui.ALIGNMENT.Center,
@@ -175,6 +307,19 @@ local function createWindow(content)
     end
 
     return window
+end
+
+local HEADER_COLUMN_ORDER = { "name", "enchanted", "weight", "value" }
+
+local function captureHeaderLabels()
+    if not root or not root.body then return end
+
+    local pickerContent = root.body.content[1].content[1]
+    local headerContent = pickerContent.content[2].content
+    for i = 1, #HEADER_COLUMN_ORDER do
+        headerLabels[HEADER_COLUMN_ORDER[i]] = headerContent[i]
+    end
+    refreshHeaderLabels()
 end
 
 local function finishClose(notifyMenu)
@@ -318,24 +463,24 @@ local function createList(baseItem, excludedItem)
 
     local provider = ColumnItem:new()
     provider:init({
-        { id = "icon", render = ColumnItem.renderIcon, width = ICON_SIZE, arg = { sz = ICON_SIZE } },
+        { id = "icon", render = ColumnItem.renderIcon, width = COLUMN_ICON_WIDTH, arg = { sz = COLUMN_ICON_WIDTH } },
         { id = "name", render = ColumnItem.renderText },
         {
             id = "enchanted",
             render = ColumnItem.renderText,
-            width = 1.5 * PICKER_ROW_HEIGHT,
+            width = COLUMN_ENCHANTED_WIDTH,
             arg = { textAlignH = ui.ALIGNMENT.Center },
         },
         {
             id = "weight",
             render = ColumnItem.renderText,
-            width = 1.5 * PICKER_ROW_HEIGHT,
+            width = COLUMN_WEIGHT_WIDTH,
             arg = { textAlignH = ui.ALIGNMENT.End },
         },
         {
             id = "value",
             render = ColumnItem.renderText,
-            width = 2 * PICKER_ROW_HEIGHT,
+            width = COLUMN_VALUE_WIDTH,
             arg = { textAlignH = ui.ALIGNMENT.End },
         },
     }, PICKER_ROW_HEIGHT)
@@ -351,9 +496,8 @@ local function createList(baseItem, excludedItem)
         end,
     }
     allRows = buildRows(baseItem, excludedItem)
+    sortRows()
     list:setItems(allRows)
-
-    return list.element
 end
 
 local function open(_mode, baseItem, excludedItem, callback, closeCallback)
@@ -361,9 +505,10 @@ local function open(_mode, baseItem, excludedItem, callback, closeCallback)
 
     onSelect = callback
     onClose = closeCallback
-    list = createList(baseItem, excludedItem)
 
+    createList(baseItem, excludedItem)
     root = createWindow(buildContent())
+    captureHeaderLabels()
 
     opened = true
 end

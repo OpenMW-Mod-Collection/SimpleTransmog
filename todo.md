@@ -1,0 +1,13 @@
+- [ ] UI opens when writing in console
+- [ ] UI closes when typing in the inputs
+- [ ] Can't open UI from Inventory
+- [ ] fix the picker size so it would look nice
+- [ ] filter works strangely (typing C filters in Fargoth's Ring)
+- [ ] draw enchanted BG behind icons of enchanted items both in the list and icon boxes
+- [ ] correct colors for clicking on the columns for sorting
+
+- [ ] actual transmogging logic
+- [ ] untrasmogging
+- [ ] figure out the settings
+- [ ] overhaul the transmog menu to not have the two buttons together
+- [ ] probably remove the image between icon boxes

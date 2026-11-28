@@ -47,3 +47,5 @@ col_type: Type
 col_enchanted: Enchanted
 col_weight: Weight
 col_value: Value
+sort_ascending: " ^"
+sort_descending: " v"
