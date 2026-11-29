@@ -1,4 +1,4 @@
-# Grab & Use (OpenMW)
+# Simple Transmog (OpenMW)
 
 ## 1.0.1
 
