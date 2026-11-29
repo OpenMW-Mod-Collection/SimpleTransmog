@@ -2,47 +2,37 @@
 local I = require('openmw.interfaces')
 local input = require('openmw.input')
 
-local l10n = 'SimpleTransmog'
-local pageKey = 'SimpleTransmog'
-local groupKey = 'SettingsSimpleTransmog'
-local actionKey = 'SimpleTransmog_OpenUI'
-local bindingKey = 'OpenUIBinding'
-
-if not input.actions[actionKey] then
     input.registerAction({
-        key = actionKey,
+        key = 'SimpleTransmog_OpenUI',
         type = input.ACTION_TYPE.Boolean,
-        l10n = l10n,
+        l10n = 'SimpleTransmog',
         name = 'binding_open_ui_name',
-        description = 'binding_open_ui_desc',
+        description = '',
         defaultValue = false,
     })
-end
 
 I.Settings.registerPage({
-    key = pageKey,
-    l10n = l10n,
+    key = 'SimpleTransmog',
+    l10n = 'SimpleTransmog',
     name = 'page_name',
     description = 'page_desc',
 })
 
 I.Settings.registerGroup({
-    key = groupKey,
-    page = pageKey,
-    l10n = l10n,
+    key = 'SettingsSimpleTransmog',
+    page = 'SimpleTransmog',
+    l10n = 'SimpleTransmog',
     name = 'settings_group_name',
-    description = 'settings_group_desc',
     permanentStorage = true,
     order = 0,
     settings = {
         {
-            key = bindingKey,
+            key = 'OpenUIBinding',
             renderer = 'inputBinding',
-            name = 'binding_open_ui_name',
-            description = 'binding_open_ui_desc',
+            name = 'setting_keybind_name',
             default = 'SimpleTransmog_OpenUIBinding',
             argument = {
-                key = actionKey,
+                key = 'SimpleTransmog_OpenUI',
                 type = 'action',
             },
         },
@@ -50,22 +40,19 @@ I.Settings.registerGroup({
             key = 'ConsumeAppearance',
             renderer = 'checkbox',
             name = 'setting_consume_appearance_name',
-            description = 'setting_consume_appearance_desc',
             default = true,
         },
         {
             key = 'WeaponMatching',
-            renderer = 'select',
+            renderer = 'checkbox',
             name = 'setting_weapon_matching_name',
-            description = 'setting_weapon_matching_desc',
-            default = 'same_type',
-            argument = {
-                l10n = l10n,
-                items = {
-                    { name = 'option_same_weapon_type', value = 'same_type' },
-                    { name = 'option_any_weapon', value = 'any_weapon' },
-                },
-            },
+            default = false,
+        },
+        {
+            key = 'SkipScriptedItems',
+            renderer = 'checkbox',
+            name = 'setting_skip_scripted_name',
+            default = true,
         },
     },
 })

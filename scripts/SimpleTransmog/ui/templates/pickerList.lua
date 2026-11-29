@@ -16,11 +16,13 @@ local util = require("openmw.util")
 
 local enchantedIcon = require("scripts.SimpleTransmog.ui.templates.enchantedIcon")
 local settingsCache = require("scripts.SimpleTransmog.utils.settingsCache")
+local itemSafety = require("scripts.SimpleTransmog.utils.itemSafety")
 local itemList = require("scripts.SimpleTransmog.ui.templates.itemList")
+local transmog = require("scripts.SimpleTransmog.transmog")
 
 local v2 = util.vector2
 local l10n = core.l10n("SimpleTransmog")
-local settings = settingsCache.new(storage.globalSection("SettingsSimpleTransmog"), async)
+local settings = settingsCache.new(storage.playerSection("SettingsSimpleTransmog"), async)
 
 local LIST_SIZE = v2(620, 420)
 local ROW_HEIGHT = 32
@@ -104,7 +106,7 @@ local function getHandlers()
         [types.Weapon] = {
             tooltipType = tooltipTypes.Weapon,
             matches = function(baseRecord, record)
-                if (settings.WeaponMatching or "same_type") == "any_weapon" then return true end
+                if settings.WeaponMatching then return true end
                 return sameType(baseRecord, record)
             end,
             typeText = function(record)
@@ -139,6 +141,15 @@ local function matches(baseItem, candidate)
     return baseHandler.matches(baseRecord, record)
 end
 
+local function isEligible(mode, baseItem, candidate)
+    -- Revert must stay available even for items the transmog filters would hide.
+    if mode == "revert" then return transmog.isTransmogged(candidate) end
+    if itemSafety.isExcluded(candidate, settings.SkipScriptedItems) then
+        return false
+    end
+    return matches(baseItem, candidate)
+end
+
 local function getItemTooltip(item)
     if not item or not item:isValid() then return nil end
 
@@ -154,7 +165,7 @@ local function getItemTooltip(item)
     }
 end
 
-local function buildRows(baseItem, excludedItem)
+local function buildRows(mode, baseItem, excludedItem)
     local rows = {}
     local items = types.Actor.inventory(player):getAll()
     local excludedId = excludedItem and excludedItem:isValid() and excludedItem.id or nil
@@ -163,7 +174,7 @@ local function buildRows(baseItem, excludedItem)
         local item = items[i]
         local excluded = excludedId and item.id == excludedId
         local handler = getHandler(item)
-        if not excluded and handler and matches(baseItem, item) then
+        if not excluded and handler and isEligible(mode, baseItem, item) then
             local record = getRecord(item)
             if record then
                 local name = record.name or item.recordId
@@ -223,8 +234,9 @@ end
 local pickerList = {}
 
 ---Creates the configured SimpleTransmog item list view.
----Opts: `baseItem` (nil accepts every item), `excludedItem`, `actions` (elements
----appended after the filter), `onItemClicked(item, row)`, and `onUpdate()`.
+---Opts: `mode` (`"transmog"` or `"revert"`), `baseItem` (nil accepts every item
+---in transmog mode), `excludedItem`, `actions` (elements appended after the
+---filter), `onItemClicked(item, row)`, and `onUpdate()`.
 ---Rows are built from the player's inventory at call time. The returned view
 ---is the `itemList.create` result; its `onItemClicked` wrapper passes `row.item`.
 ---@param opts table
@@ -281,7 +293,7 @@ function pickerList.create(opts)
         },
     }
 
-    local rows = buildRows(opts.baseItem, opts.excludedItem)
+    local rows = buildRows(opts.mode, opts.baseItem, opts.excludedItem)
 
     local view = itemList.create {
         name = "picker",

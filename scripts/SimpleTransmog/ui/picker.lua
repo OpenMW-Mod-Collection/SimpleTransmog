@@ -49,10 +49,11 @@ local function createCancelButton()
     return button.element
 end
 
-local function createList(baseItem, excludedItem)
+local function createList(mode, baseItem, excludedItem)
     local cancelButton = createCancelButton()
 
     listView = pickerList.create {
+        mode = mode,
         baseItem = baseItem,
         excludedItem = excludedItem,
         actions = cancelButton,
@@ -76,13 +77,13 @@ local function createRoot()
     }
 end
 
-local function open(_mode, baseItem, excludedItem, callback, closeCallback)
+local function open(mode, baseItem, excludedItem, callback, closeCallback)
     dismiss()
 
     onSelect = callback
     onClose = closeCallback
 
-    createList(baseItem, excludedItem)
+    createList(mode, baseItem, excludedItem)
     root = createRoot()
     opened = true
 end

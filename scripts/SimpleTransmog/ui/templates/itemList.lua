@@ -22,16 +22,11 @@ local SORT_ASC_TEXTURE = ui.texture { path = "icons/UIToolkit/sort_asc.dds" }
 local SORT_DESC_TEXTURE = ui.texture { path = "icons/UIToolkit/sort_desc.dds" }
 local SORT_DEFAULT_TEXTURE = ui.texture { path = "icons/UIToolkit/sort_default.dds" }
 
-local function gmstColor(name, fallback)
-    local value = core.getGMST(name)
-    return value and util.color.commaString(value) or fallback
-end
-
-local HOVER_TEXT_COLOR = gmstColor("FontColor_color_normal_over", NORMAL_TEXT_COLOR)
-local PRESSED_TEXT_COLOR = gmstColor("FontColor_color_normal_pressed", HOVER_TEXT_COLOR)
-local SELECTED_TEXT_COLOR = gmstColor("FontColor_color_link", NORMAL_TEXT_COLOR)
-local SELECTED_HOVER_TEXT_COLOR = gmstColor("FontColor_color_link_over", HOVER_TEXT_COLOR)
-local SELECTED_PRESSED_TEXT_COLOR = gmstColor("FontColor_color_link_pressed", PRESSED_TEXT_COLOR)
+local HOVER_TEXT_COLOR = util.color.commaString(core.getGMST("FontColor_color_normal_over"))
+local PRESSED_TEXT_COLOR = util.color.commaString(core.getGMST("FontColor_color_normal_pressed"))
+local SELECTED_TEXT_COLOR = util.color.commaString(core.getGMST("FontColor_color_link"))
+local SELECTED_HOVER_TEXT_COLOR = util.color.commaString(core.getGMST("FontColor_color_link_over"))
+local SELECTED_PRESSED_TEXT_COLOR = util.color.commaString(core.getGMST("FontColor_color_link_pressed"))
 
 local function getColumnItem()
     return require("scripts.UIToolkit.components.list_items.column_item")

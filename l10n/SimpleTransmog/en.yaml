@@ -2,30 +2,27 @@ page_name: Simple Transmog
 page_desc: Change the appearance of your gear while keeping the original stats.
 
 settings_group_name: Settings
-settings_group_desc: Configure Simple Transmog behavior and controls.
-
 binding_open_ui_name: Open Transmog UI
-binding_open_ui_desc: Key/button used to open or close the Simple Transmog window.
-
-setting_consume_appearance_name: Consume appearance item
-setting_consume_appearance_desc: When enabled, the appearance item is consumed after a successful transmog if it comes from your inventory.
-
-
-setting_weapon_matching_name: Weapon matching
-setting_weapon_matching_desc: Controls which weapons can be used as appearance for another weapon. Armor and clothing always require the same type and slot.
-
-option_same_weapon_type: Same weapon type
-option_any_weapon: Any weapon
+setting_keybind_name: Keybind
+setting_skip_scripted_name: Ignore Items with MWScripts
+setting_consume_appearance_name: Consume the Appearance Item
+setting_weapon_matching_name: Ignore Weapon Type
 
 mode_transmog: Transmog
-mode_revert: Revert
+mode_revert: Untransmog
 label_base: Base
 label_appearance: Appearance
 label_transmogged_item: Transmogged item
 new_item_name_placeholder: New item name
 button_create: Transmog
-button_revert: Revert
+button_revert: Untransmog
+button_change_mode: Change Mode
 button_cancel: Cancel
+
+consume_notice_prefix: Appearance item
+consume_notice_will: will
+consume_notice_wont: "won't"
+consume_notice_suffix: be consumed.
 
 status_select_base: Select a base item.
 status_select_appearance: Select an appearance item.
@@ -34,6 +31,8 @@ status_no_items: No eligible items.
 status_applied: Transmog applied.
 status_reverted: Transmog reverted.
 status_error: Transmog failed.
+status_unsafe_item: That item cannot be used for transmog.
+status_enter_name: Enter a name for the new item.
 
 picker_name: Select item
 picker_filter_placeholder: Filter items
