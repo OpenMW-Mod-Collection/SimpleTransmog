@@ -44,5 +44,41 @@ col_icon: ""
 col_name: Name
 col_type: Type
 col_enchanted: Enchanted
-col_weight: Weight
-col_value: Value
+
+slot_helmet: Helmet
+slot_cuirass: Cuirass
+slot_left_pauldron: Left Pauldron
+slot_right_pauldron: Right Pauldron
+slot_greaves: Greaves
+slot_boots: Boots
+slot_left_gauntlet: Left Gauntlet
+slot_right_gauntlet: Right Gauntlet
+slot_shield: Shield
+slot_left_bracer: Left Bracer
+slot_right_bracer: Right Bracer
+
+slot_amulet: Amulet
+slot_belt: Belt
+slot_left_glove: Left Glove
+slot_pants: Pants
+slot_right_glove: Right Glove
+slot_ring: Ring
+slot_robe: Robe
+slot_shirt: Shirt
+slot_shoes: Shoes
+slot_skirt: Skirt
+
+type_short_blade_one_hand: Short Blade One Hand
+type_long_blade_one_hand: Long Blade One Hand
+type_long_blade_two_hand: Long Blade Two Hand
+type_blunt_one_hand: Blunt One Hand
+type_blunt_two_close: Blunt Two Close
+type_blunt_two_wide: Blunt Two Wide
+type_spear_two_wide: Spear Two Wide
+type_axe_one_hand: Axe One Hand
+type_axe_two_hand: Axe Two Hand
+type_marksman_bow: Marksman Bow
+type_marksman_crossbow: Marksman Crossbow
+type_marksman_thrown: Marksman Thrown
+type_arrow: Arrow
+type_bolt: Bolt

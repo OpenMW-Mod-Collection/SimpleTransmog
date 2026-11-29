@@ -42,6 +42,7 @@ local PICKER_ROW_HEIGHT = 32
 local FILTER_WIDTH = LIST_SIZE.x - 72
 local FILTER_BUTTON_GAP = v2(4, 0)
 local ROW_GAP = v2(0, 8)
+local HEADER_LIST_GAP = v2(0, 1)
 local HORIZONTAL_PADDING = v2(8, 0)
 local VERTICAL_PADDING = v2(0, 8)
 local theme = I.UIToolkit.getTheme()
@@ -57,26 +58,22 @@ local LIST_CONTENT_WIDTH = LIST_SIZE.x - SCROLL_WIDTH - theme.Sizes.standardGap
 
 local COLUMN_ICON_WIDTH = PICKER_ROW_HEIGHT
 local COLUMN_ENCHANTED_WIDTH = 3.5 * PICKER_ROW_HEIGHT
-local COLUMN_WEIGHT_WIDTH = 3 * PICKER_ROW_HEIGHT
-local COLUMN_VALUE_WIDTH = 2 * PICKER_ROW_HEIGHT
+local COLUMN_TYPE_WIDTH = 3.5 * PICKER_ROW_HEIGHT
 local COLUMN_NAME_WIDTH = LIST_CONTENT_WIDTH - COLUMN_ICON_WIDTH
-    - COLUMN_ENCHANTED_WIDTH - COLUMN_WEIGHT_WIDTH - COLUMN_VALUE_WIDTH
+    - COLUMN_ENCHANTED_WIDTH - COLUMN_TYPE_WIDTH
 
 local HEADER_LABEL_KEYS = {
     name = "col_name",
+    type = "col_type",
     enchanted = "col_enchanted",
-    weight = "col_weight",
-    value = "col_value",
 }
 local SORT_KEYS = {
     name = "name",
+    type = "typeText",
     enchanted = "enchantedValue",
-    weight = "weight",
-    value = "value",
 }
 local sortColumn = "name"
 local sortAscending = true
-local headerCells = {}
 local headerTexts = {}
 local headerIcons = {}
 local headerHovered = {}
@@ -86,7 +83,7 @@ local setSort
 
 local CONTENT_SIZE = v2(
     LIST_SIZE.x + HORIZONTAL_PADDING.x * 2,
-    LIST_SIZE.y + HEADER_HEIGHT + BUTTON_HEIGHT + ROW_GAP.y * 2 + VERTICAL_PADDING.y * 2
+    LIST_SIZE.y + HEADER_HEIGHT + BUTTON_HEIGHT + HEADER_LIST_GAP.y + ROW_GAP.y + VERTICAL_PADDING.y * 2
 )
 
 local root
@@ -107,7 +104,6 @@ local function destroyPicker()
     list = nil
     filterEdit = nil
     allRows = nil
-    headerCells = {}
     headerTexts = {}
     headerIcons = {}
     headerHovered = {}
@@ -374,9 +370,8 @@ end
 
 local function buildHeaderRow()
     local nameX = COLUMN_ICON_WIDTH
-    local enchantedX = nameX + COLUMN_NAME_WIDTH
-    local weightX = enchantedX + COLUMN_ENCHANTED_WIDTH
-    local valueX = weightX + COLUMN_WEIGHT_WIDTH
+    local typeX = nameX + COLUMN_NAME_WIDTH
+    local enchantedX = typeX + COLUMN_TYPE_WIDTH
 
     return {
         name = "picker_header_row",
@@ -390,9 +385,8 @@ local function buildHeaderRow()
         },
         content = ui.content {
             makeHeaderCell("picker_header_name", "name", nameX, COLUMN_NAME_WIDTH, ui.ALIGNMENT.Start),
+            makeHeaderCell("picker_header_type", "type", typeX, COLUMN_TYPE_WIDTH, ui.ALIGNMENT.Start),
             makeHeaderCell("picker_header_enchanted", "enchanted", enchantedX, COLUMN_ENCHANTED_WIDTH, ui.ALIGNMENT.Start),
-            makeHeaderCell("picker_header_weight", "weight", weightX, COLUMN_WEIGHT_WIDTH, ui.ALIGNMENT.Start),
-            makeHeaderCell("picker_header_value", "value", valueX, COLUMN_VALUE_WIDTH, ui.ALIGNMENT.Start),
         },
     }
 end
@@ -412,7 +406,7 @@ local function buildContent()
                         size = LIST_SIZE,
                         position = v2(
                             HORIZONTAL_PADDING.x,
-                            VERTICAL_PADDING.y + HEADER_HEIGHT + ROW_GAP.y
+                            VERTICAL_PADDING.y + HEADER_HEIGHT + HEADER_LIST_GAP.y
                         ),
                     },
                     content = ui.content { list.element },
@@ -426,7 +420,7 @@ local function buildContent()
                         size = v2(LIST_SIZE.x, BUTTON_HEIGHT),
                         position = v2(
                             HORIZONTAL_PADDING.x,
-                            VERTICAL_PADDING.y + HEADER_HEIGHT + ROW_GAP.y + LIST_SIZE.y + ROW_GAP.y
+                            VERTICAL_PADDING.y + HEADER_HEIGHT + HEADER_LIST_GAP.y + LIST_SIZE.y + ROW_GAP.y
                         ),
                         align = ui.ALIGNMENT.End,
                         arrange = ui.ALIGNMENT.Center,
@@ -461,7 +455,7 @@ local function createWindow(content)
     return window
 end
 
-local HEADER_COLUMN_ORDER = { "name", "enchanted", "weight", "value" }
+local HEADER_COLUMN_ORDER = { "name", "type", "enchanted" }
 
 local function captureHeaderCells()
     if not root or not root.body then return end
@@ -471,7 +465,6 @@ local function captureHeaderCells()
     for i = 1, #HEADER_COLUMN_ORDER do
         local column = HEADER_COLUMN_ORDER[i]
         local cell = headerContent[i]
-        headerCells[column] = cell
         headerTexts[column] = cell.userData.textLayout
         headerIcons[column] = cell.userData.iconLayout
     end
@@ -504,14 +497,64 @@ local function sameType(baseRecord, record)
     return record.type == baseRecord.type
 end
 
+local ARMOR_SLOT_LABEL_KEYS = {
+    [types.Armor.TYPE.Helmet] = "slot_helmet",
+    [types.Armor.TYPE.Cuirass] = "slot_cuirass",
+    [types.Armor.TYPE.LPauldron] = "slot_left_pauldron",
+    [types.Armor.TYPE.RPauldron] = "slot_right_pauldron",
+    [types.Armor.TYPE.Greaves] = "slot_greaves",
+    [types.Armor.TYPE.Boots] = "slot_boots",
+    [types.Armor.TYPE.LGauntlet] = "slot_left_gauntlet",
+    [types.Armor.TYPE.RGauntlet] = "slot_right_gauntlet",
+    [types.Armor.TYPE.Shield] = "slot_shield",
+    [types.Armor.TYPE.LBracer] = "slot_left_bracer",
+    [types.Armor.TYPE.RBracer] = "slot_right_bracer",
+}
+
+local CLOTHING_SLOT_LABEL_KEYS = {
+    [types.Clothing.TYPE.Amulet] = "slot_amulet",
+    [types.Clothing.TYPE.Belt] = "slot_belt",
+    [types.Clothing.TYPE.LGlove] = "slot_left_glove",
+    [types.Clothing.TYPE.Pants] = "slot_pants",
+    [types.Clothing.TYPE.RGlove] = "slot_right_glove",
+    [types.Clothing.TYPE.Ring] = "slot_ring",
+    [types.Clothing.TYPE.Robe] = "slot_robe",
+    [types.Clothing.TYPE.Shirt] = "slot_shirt",
+    [types.Clothing.TYPE.Shoes] = "slot_shoes",
+    [types.Clothing.TYPE.Skirt] = "slot_skirt",
+}
+
+local WEAPON_TYPE_LABEL_KEYS = {
+    [types.Weapon.TYPE.ShortBladeOneHand] = "type_short_blade_one_hand",
+    [types.Weapon.TYPE.LongBladeOneHand] = "type_long_blade_one_hand",
+    [types.Weapon.TYPE.LongBladeTwoHand] = "type_long_blade_two_hand",
+    [types.Weapon.TYPE.BluntOneHand] = "type_blunt_one_hand",
+    [types.Weapon.TYPE.BluntTwoClose] = "type_blunt_two_close",
+    [types.Weapon.TYPE.BluntTwoWide] = "type_blunt_two_wide",
+    [types.Weapon.TYPE.SpearTwoWide] = "type_spear_two_wide",
+    [types.Weapon.TYPE.AxeOneHand] = "type_axe_one_hand",
+    [types.Weapon.TYPE.AxeTwoHand] = "type_axe_two_hand",
+    [types.Weapon.TYPE.MarksmanBow] = "type_marksman_bow",
+    [types.Weapon.TYPE.MarksmanCrossbow] = "type_marksman_crossbow",
+    [types.Weapon.TYPE.MarksmanThrown] = "type_marksman_thrown",
+    [types.Weapon.TYPE.Arrow] = "type_arrow",
+    [types.Weapon.TYPE.Bolt] = "type_bolt",
+}
+
 local ITEM_TYPE_HANDLERS = {
     [types.Armor] = {
         tooltipType = TOOLTIP_TYPES.Armor,
         matches = sameType,
+        typeText = function(record)
+            return l10n(ARMOR_SLOT_LABEL_KEYS[record.type])
+        end,
     },
     [types.Clothing] = {
         tooltipType = TOOLTIP_TYPES.Clothing,
         matches = sameType,
+        typeText = function(record)
+            return l10n(CLOTHING_SLOT_LABEL_KEYS[record.type])
+        end,
     },
     [types.Weapon] = {
         tooltipType = TOOLTIP_TYPES.Weapon,
@@ -519,15 +562,14 @@ local ITEM_TYPE_HANDLERS = {
             if (settings.WeaponMatching or "same_type") == "any_weapon" then return true end
             return sameType(baseRecord, record)
         end,
+        typeText = function(record)
+            return l10n(WEAPON_TYPE_LABEL_KEYS[record.type])
+        end,
     },
 }
 
 local function getHandler(item)
     return item and ITEM_TYPE_HANDLERS[item.type] or nil
-end
-
-local function isEligibleItem(item)
-    return getHandler(item) ~= nil
 end
 
 local function getRecord(item)
@@ -577,7 +619,8 @@ local function buildRows(baseItem, excludedItem)
     for i = 1, #items do
         local item = items[i]
         local excluded = excludedId and item.id == excludedId
-        if not excluded and isEligibleItem(item) and matches(baseItem, item) then
+        local handler = getHandler(item)
+        if not excluded and handler and matches(baseItem, item) then
             local record = getRecord(item)
             if record then
                 local name = record.name or item.recordId
@@ -587,6 +630,7 @@ local function buildRows(baseItem, excludedItem)
 
                 local enchanted = record.enchant ~= nil
                 local enchantedText = enchanted and l10n("yes") or l10n("no")
+                local typeText = handler.typeText(record)
 
                 rows[#rows + 1] = {
                     id = item.id,
@@ -596,8 +640,8 @@ local function buildRows(baseItem, excludedItem)
                     enchanted = function() return enchantedText end,
                     enchantedValue = enchanted and 1 or 0,
                     filterText = name:lower(),
-                    weight = record.weight or 0,
-                    value = record.value or 0,
+                    type = typeText,
+                    typeText = typeText,
                     tooltip = {
                         key = item.recordId,
                         type = tooltipType(item),
@@ -640,21 +684,15 @@ local function createList(baseItem, excludedItem)
             arg = { textAlignH = ui.ALIGNMENT.Start },
         },
         {
+            id = "type",
+            render = ColumnItem.renderText,
+            width = COLUMN_TYPE_WIDTH,
+            arg = { textAlignH = ui.ALIGNMENT.Start },
+        },
+        {
             id = "enchanted",
             render = ColumnItem.renderText,
             width = COLUMN_ENCHANTED_WIDTH,
-            arg = { textAlignH = ui.ALIGNMENT.Start },
-        },
-        {
-            id = "weight",
-            render = ColumnItem.renderText,
-            width = COLUMN_WEIGHT_WIDTH,
-            arg = { textAlignH = ui.ALIGNMENT.Start },
-        },
-        {
-            id = "value",
-            render = ColumnItem.renderText,
-            width = COLUMN_VALUE_WIDTH,
             arg = { textAlignH = ui.ALIGNMENT.Start },
         },
     }, PICKER_ROW_HEIGHT)

@@ -17,6 +17,8 @@ local l10n = core.l10n(config.l10nContext)
 local HORIZONTAL_PADDING = v2(8, 0)
 local VERTICAL_PADDING = v2(0, 8)
 local ICON_SIZE = v2(config.iconSize, config.iconSize)
+local ICON_DRAW_SIZE = v2(38, 38)
+local ICON_OFFSET = v2((ICON_SIZE.x - ICON_DRAW_SIZE.x) / 2, (ICON_SIZE.y - ICON_DRAW_SIZE.y) / 2)
 local SLOT_WIDTH = config.iconSize * 2
 local SLOT_LABEL_HEIGHT = I.MWUI.templates.textNormal.props.textSize or 16
 local SLOT_GAP = v2(18, 0)
@@ -34,6 +36,7 @@ local SELECTED_TEXT_COLOR = gmstColor("FontColor_color_link", NORMAL_TEXT_COLOR)
 local INTERVAL = { template = I.MWUI.templates.interval }
 local NAME_INPUT_WIDTH = 220
 local ROW_GAP = v2(0, 24)
+local ACTION_ROW_GAP = v2(0, 6)
 
 local root
 local textInputFocused = false
@@ -89,12 +92,20 @@ local function makeItemSlot(name, labelKey, onIconClick, getTooltipItem)
         type = ui.TYPE.Image,
         props = {
             resource = nil,
-            size = ICON_SIZE,
+            position = ICON_OFFSET,
+            size = ICON_DRAW_SIZE,
             visible = false,
         },
     }
 
-    local enchantedBg = enchantedIcon.makeBackground(ICON_SIZE, false)
+    local enchantedBg = enchantedIcon.makeBackground(ICON_DRAW_SIZE, false)
+    enchantedBg.props.position = ICON_OFFSET
+
+    local boxFiller = {
+        name = name .. "_size",
+        type = ui.TYPE.Widget,
+        props = { size = ICON_SIZE },
+    }
 
     local hovered = false
     local pressed = false
@@ -136,6 +147,7 @@ local function makeItemSlot(name, labelKey, onIconClick, getTooltipItem)
         name = name .. "_icon",
         template = I.MWUI.templates.box,
         content = ui.content {
+            boxFiller,
             enchantedBg,
             icon,
         },
@@ -345,9 +357,9 @@ local function buildIconRow()
     }
 end
 
-local function buildActionRow()
+local function buildInputRow()
     return {
-        name = "action_row",
+        name = "input_row",
         type = ui.TYPE.Flex,
         props = {
             horizontal = true,
@@ -359,7 +371,23 @@ local function buildActionRow()
             makeNameField(),
             makeInterval(BUTTON_GAP),
             makeButton("create_button", "button_create", requestApply),
-            makeInterval(BUTTON_GAP),
+        },
+    }
+end
+
+local function buildActionRow()
+    return {
+        name = "action_row",
+        type = ui.TYPE.Flex,
+        props = {
+            horizontal = false,
+            autoSize = true,
+            align = ui.ALIGNMENT.Start,
+            arrange = ui.ALIGNMENT.End,
+        },
+        content = ui.content {
+            buildInputRow(),
+            makeInterval(ACTION_ROW_GAP),
             makeButton("cancel_button", "button_cancel", close),
         },
     }
