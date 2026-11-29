@@ -2,12 +2,10 @@
 local I = require('openmw.interfaces')
 local input = require('openmw.input')
 
-local config = require('scripts.SimpleTransmog.config')
-
-local l10n = config.l10nContext
-local pageKey = config.l10nContext
-local groupKey = config.settingsSectionKey
-local actionKey = config.actionKey
+local l10n = 'SimpleTransmog'
+local pageKey = 'SimpleTransmog'
+local groupKey = 'SettingsSimpleTransmog'
+local actionKey = 'SimpleTransmog_OpenUI'
 local bindingKey = 'OpenUIBinding'
 
 if not input.actions[actionKey] then

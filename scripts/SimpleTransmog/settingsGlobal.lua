@@ -1,11 +1,9 @@
 ---@omw-context global
 local I = require('openmw.interfaces')
 
-local config = require('scripts.SimpleTransmog.config')
-
-local l10n = config.l10nContext
-local pageKey = config.l10nContext
-local groupKey = config.settingsSectionKey
+local l10n = 'SimpleTransmog'
+local pageKey = 'SimpleTransmog'
+local groupKey = 'SettingsSimpleTransmog'
 
 I.Settings.registerGroup({
     key = groupKey,

@@ -4,8 +4,6 @@ local async = require("openmw.async")
 local I = require("openmw.interfaces")
 local input = require("openmw.input")
 
-local config = require("scripts.SimpleTransmog.config")
-
 local deps = require("scripts.SimpleTransmog.utils.dependencyChecker")
 deps.checkAll("Simple Transmog", {
     {
@@ -19,11 +17,11 @@ deps.checkAll("Simple Transmog", {
 local menu = require("scripts.SimpleTransmog.ui.menu")
 local picker = require("scripts.SimpleTransmog.ui.picker")
 
-if not input.actions[config.actionKey] then
+if not input.actions["SimpleTransmog_OpenUI"] then
     input.registerAction({
-        key = config.actionKey,
+        key = "SimpleTransmog_OpenUI",
         type = input.ACTION_TYPE.Boolean,
-        l10n = config.l10nContext,
+        l10n = "SimpleTransmog",
         name = "binding_open_ui_name",
         description = "binding_open_ui_desc",
         defaultValue = false,
@@ -46,7 +44,7 @@ local function closeAll()
     if menu.isOpen() then menu.close() end
 end
 
-input.registerActionHandler(config.actionKey, async:callback(function(value)
+input.registerActionHandler("SimpleTransmog_OpenUI", async:callback(function(value)
     if not value then return end
 
     if picker.isOpen() or menu.isOpen() then

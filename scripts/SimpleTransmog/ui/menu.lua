@@ -1,25 +1,25 @@
 ---@diagnostic disable: missing-fields, assign-type-mismatch, undefined-field
 ---@omw-context player
-local async = require("openmw.async")
 local core = require("openmw.core")
 local ui = require("openmw.ui")
 local util = require("openmw.util")
 local I = require("openmw.interfaces")
+local async = require("openmw.async")
 
-local config = require("scripts.SimpleTransmog.config")
-local enchantedIcon = require("scripts.SimpleTransmog.utils.enchantedIcon")
-local menuWindow = require("scripts.SimpleTransmog.ui.menuWindow")
+local enchantedIcon = require("scripts.SimpleTransmog.ui.templates.enchantedIcon")
 local picker = require("scripts.SimpleTransmog.ui.picker")
+local widgets = require("scripts.SimpleTransmog.ui.templates.widgets")
+local window = require("scripts.SimpleTransmog.ui.templates.window")
 
 local v2 = util.vector2
-local l10n = core.l10n(config.l10nContext)
+local l10n = core.l10n("SimpleTransmog")
 
 local HORIZONTAL_PADDING = v2(8, 0)
 local VERTICAL_PADDING = v2(0, 8)
-local ICON_SIZE = v2(config.iconSize, config.iconSize)
+local ICON_SIZE = v2(48, 48)
 local ICON_DRAW_SIZE = v2(38, 38)
 local ICON_OFFSET = v2((ICON_SIZE.x - ICON_DRAW_SIZE.x) / 2, (ICON_SIZE.y - ICON_DRAW_SIZE.y) / 2)
-local SLOT_WIDTH = config.iconSize * 2
+local SLOT_WIDTH = 96
 local SLOT_LABEL_HEIGHT = I.MWUI.templates.textNormal.props.textSize or 16
 local SLOT_GAP = v2(18, 0)
 local BUTTON_GAP = v2(6, 0)
@@ -55,37 +55,6 @@ local state = {
     nameText = "",
     nameEdited = false,
 }
-
-local function makeInterval(size)
-    return {
-        template = I.MWUI.templates.interval,
-        props = { size = size },
-    }
-end
-
-local function trackTextEditFocus(component)
-    local layout = component and component.element and component.element.layout
-    local editLayout = layout and layout.content and layout.content[1]
-    local edit = editLayout and (editLayout.layout or editLayout)
-    if not edit then return end
-
-    local events = edit.events or {}
-    local onFocusGain = events.focusGain
-    local onFocusLoss = events.focusLoss
-
-    events.focusGain = async:callback(function(...)
-        textInputFocused = true
-        if onFocusGain then onFocusGain(...) end
-    end)
-    events.focusLoss = async:callback(function(...)
-        textInputFocused = false
-        if onFocusLoss then onFocusLoss(...) end
-    end)
-    edit.events = events
-
-    if editLayout.layout then editLayout:update() end
-    component.element:update()
-end
 
 local function makeItemSlot(name, labelKey, onIconClick, getTooltipItem)
     local icon = {
@@ -297,7 +266,11 @@ local function makeNameField()
             state.nameText = value or ""
         end,
     })
-    trackTextEditFocus(nameEdit)
+    widgets.trackTextEditFocus(nameEdit, function()
+        textInputFocused = true
+    end, function()
+        textInputFocused = false
+    end)
 
     return nameEdit.element
 end
@@ -349,9 +322,9 @@ local function buildIconRow()
         },
         content = ui.content {
             baseSlot,
-            makeInterval(SLOT_GAP),
+            widgets.interval(SLOT_GAP),
             makeSwapIcon(),
-            makeInterval(SLOT_GAP),
+            widgets.interval(SLOT_GAP),
             appearanceSlot,
         },
     }
@@ -369,7 +342,7 @@ local function buildInputRow()
         },
         content = ui.content {
             makeNameField(),
-            makeInterval(BUTTON_GAP),
+            widgets.interval(BUTTON_GAP),
             makeButton("create_button", "button_create", requestApply),
         },
     }
@@ -387,7 +360,7 @@ local function buildActionRow()
         },
         content = ui.content {
             buildInputRow(),
-            makeInterval(ACTION_ROW_GAP),
+            widgets.interval(ACTION_ROW_GAP),
             makeButton("cancel_button", "button_cancel", close),
         },
     }
@@ -396,13 +369,15 @@ end
 local function buildContent()
     return ui.content {
         buildIconRow(),
-        makeInterval(ROW_GAP),
+        widgets.interval(ROW_GAP),
         buildActionRow(),
     }
 end
 
 local function createRoot()
-    root = menuWindow.create {
+    root = window.create {
+        name = "SimpleTransmog_root",
+        title = l10n("page_name"),
         template = I.MWUI.templates.padding,
         content = ui.content {
             {
@@ -415,7 +390,7 @@ local function createRoot()
                     arrange = ui.ALIGNMENT.Center,
                 },
                 content = ui.content {
-                    makeInterval(VERTICAL_PADDING),
+                    widgets.interval(VERTICAL_PADDING),
                     {
                         name = "content_row",
                         type = ui.TYPE.Flex,
@@ -426,7 +401,7 @@ local function createRoot()
                             arrange = ui.ALIGNMENT.Center,
                         },
                         content = ui.content {
-                            makeInterval(HORIZONTAL_PADDING),
+                            widgets.interval(HORIZONTAL_PADDING),
                             {
                                 name = "content_column",
                                 type = ui.TYPE.Flex,
@@ -438,10 +413,10 @@ local function createRoot()
                                 },
                                 content = buildContent(),
                             },
-                            makeInterval(HORIZONTAL_PADDING),
+                            widgets.interval(HORIZONTAL_PADDING),
                         },
                     },
-                    makeInterval(VERTICAL_PADDING),
+                    widgets.interval(VERTICAL_PADDING),
                 },
             },
         },

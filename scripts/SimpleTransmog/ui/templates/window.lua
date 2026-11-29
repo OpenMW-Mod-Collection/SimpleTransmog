@@ -1,7 +1,7 @@
 ---@diagnostic disable: missing-fields, assign-type-mismatch, undefined-field
 ---@omw-context player
 
--- Minimal window frame shared by SimpleTransmog's menu and picker.
+-- Standalone content-sized Morrowind-style window frame.
 -- The root is a content-sized box: the frame and body borders wrap the
 -- header/content instead of depending on a fixed root size.
 
@@ -12,7 +12,7 @@ local ui = require("openmw.ui")
 local util = require("openmw.util")
 
 local v2 = util.vector2
-local commonUI = {}
+local window = {}
 
 local HEADER_HEIGHT = 20
 
@@ -113,7 +113,7 @@ local function makeFrameTemplate()
     return template
 end
 
-function commonUI.createWindow(opts)
+function window.create(opts)
     opts = opts or {}
 
     local name = opts.name or "CommonWindow"
@@ -214,4 +214,4 @@ function commonUI.createWindow(opts)
     return window
 end
 
-return commonUI
+return window
