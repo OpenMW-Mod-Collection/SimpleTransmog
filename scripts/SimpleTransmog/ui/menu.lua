@@ -7,6 +7,7 @@ local util = require("openmw.util")
 local I = require("openmw.interfaces")
 
 local config = require("scripts.SimpleTransmog.config")
+local enchantedIcon = require("scripts.SimpleTransmog.utils.enchantedIcon")
 local menuWindow = require("scripts.SimpleTransmog.ui.menuWindow")
 local picker = require("scripts.SimpleTransmog.ui.picker")
 
@@ -18,20 +19,29 @@ local VERTICAL_PADDING = v2(0, 8)
 local ICON_SIZE = v2(config.iconSize, config.iconSize)
 local SLOT_WIDTH = config.iconSize * 2
 local SLOT_LABEL_HEIGHT = I.MWUI.templates.textNormal.props.textSize or 16
-local SLOT_GAP = v2(24, 0)
+local SLOT_GAP = v2(18, 0)
 local BUTTON_GAP = v2(6, 0)
 local SWAP_ICON_SIZE = ICON_SIZE
 local SWAP_TEXTURE = ui.texture { path = "textures/SimpleTransmog/back-forth.png" }
 local NORMAL_TEXT_COLOR = I.MWUI.templates.textNormal.props.textColor
-local SELECTED_TEXT_COLOR = util.color.commaString(core.getGMST("FontColor_color_link"))
+local function gmstColor(name, fallback)
+    local value = core.getGMST(name)
+    return value and util.color.commaString(value) or fallback
+end
+local HOVER_TEXT_COLOR = gmstColor("FontColor_color_normal_over", NORMAL_TEXT_COLOR)
+local PRESSED_TEXT_COLOR = gmstColor("FontColor_color_normal_pressed", HOVER_TEXT_COLOR)
+local SELECTED_TEXT_COLOR = gmstColor("FontColor_color_link", NORMAL_TEXT_COLOR)
 local INTERVAL = { template = I.MWUI.templates.interval }
 local NAME_INPUT_WIDTH = 220
 local ROW_GAP = v2(0, 24)
 
 local root
+local textInputFocused = false
 local nameEdit
 local baseIcon
+local baseEnchantedBg
 local appearanceIcon
+local appearanceEnchantedBg
 local baseLabel
 local appearanceLabel
 local close
@@ -50,6 +60,30 @@ local function makeInterval(size)
     }
 end
 
+local function trackTextEditFocus(component)
+    local layout = component and component.element and component.element.layout
+    local editLayout = layout and layout.content and layout.content[1]
+    local edit = editLayout and (editLayout.layout or editLayout)
+    if not edit then return end
+
+    local events = edit.events or {}
+    local onFocusGain = events.focusGain
+    local onFocusLoss = events.focusLoss
+
+    events.focusGain = async:callback(function(...)
+        textInputFocused = true
+        if onFocusGain then onFocusGain(...) end
+    end)
+    events.focusLoss = async:callback(function(...)
+        textInputFocused = false
+        if onFocusLoss then onFocusLoss(...) end
+    end)
+    edit.events = events
+
+    if editLayout.layout then editLayout:update() end
+    component.element:update()
+end
+
 local function makeItemSlot(name, labelKey, onIconClick, getTooltipItem)
     local icon = {
         type = ui.TYPE.Image,
@@ -60,6 +94,19 @@ local function makeItemSlot(name, labelKey, onIconClick, getTooltipItem)
         },
     }
 
+    local enchantedBg = enchantedIcon.makeBackground(ICON_SIZE, false)
+
+    local hovered = false
+    local pressed = false
+    local selectedSlot = false
+
+    local function labelColor()
+        if selectedSlot then return SELECTED_TEXT_COLOR end
+        if pressed then return PRESSED_TEXT_COLOR end
+        if hovered then return HOVER_TEXT_COLOR end
+        return NORMAL_TEXT_COLOR
+    end
+
     local label = {
         name = name .. "_label",
         template = I.MWUI.templates.textNormal,
@@ -69,24 +116,45 @@ local function makeItemSlot(name, labelKey, onIconClick, getTooltipItem)
             autoSize = false,
             textAlignH = ui.ALIGNMENT.Center,
             textAlignV = ui.ALIGNMENT.Center,
-            textColor = NORMAL_TEXT_COLOR,
+            textColor = labelColor(),
         },
     }
+
+    label.userData = {
+        setSelected = function(value)
+            selectedSlot = value == true
+            label.props.textColor = labelColor()
+        end,
+    }
+
+    local function paintLabel()
+        label.props.textColor = labelColor()
+        if root then root:update() end
+    end
 
     local iconBox = {
         name = name .. "_icon",
         template = I.MWUI.templates.box,
         content = ui.content {
+            enchantedBg,
             icon,
         },
         events = {
             mousePress = async:callback(function(data)
                 if data.button ~= 1 then return end
-                if I.UTKTooltips then I.UTKTooltips.setTooltip(nil) end
+                pressed = true
+                paintLabel()
+                I.UTKTooltips.setTooltip(nil)
                 onIconClick()
             end),
+            mouseRelease = async:callback(function(data)
+                if data.button ~= 1 then return end
+                pressed = false
+                paintLabel()
+            end),
             focusGain = async:callback(function()
-                if not I.UTKTooltips then return end
+                hovered = true
+                paintLabel()
                 local item = getTooltipItem and getTooltipItem() or nil
                 local tooltip = picker.getItemTooltip(item)
                 if not tooltip then return end
@@ -95,15 +163,18 @@ local function makeItemSlot(name, labelKey, onIconClick, getTooltipItem)
                 })
             end),
             focusLoss = async:callback(function()
-                if I.UTKTooltips then I.UTKTooltips.setTooltip(nil) end
+                hovered = false
+                pressed = false
+                paintLabel()
+                I.UTKTooltips.setTooltip(nil)
             end),
             mouseMove = async:callback(function(e)
-                if I.UIToolkit then I.UIToolkit.setCursorPos(e.position) end
+                I.UIToolkit.setCursorPos(e.position)
             end),
         },
     }
 
-    return icon, label, {
+    return icon, enchantedBg, label, {
         name = name,
         type = ui.TYPE.Flex,
         props = {
@@ -159,7 +230,7 @@ local function getTexture(path)
     return textureCache[path]
 end
 
-local function setSlotItem(icon, item)
+local function setSlotItem(icon, enchantedBg, item)
     local record = item and item:isValid() and getRecord(item) or nil
     local resource = record and getTexture(record.icon) or nil
 
@@ -167,27 +238,26 @@ local function setSlotItem(icon, item)
         icon.props.resource = resource
         icon.props.visible = resource ~= nil
     end
+    if enchantedBg then
+        enchantedBg.props.visible = record ~= nil and record.enchant ~= nil
+    end
     if root then root:update() end
 end
 
 local function setSlotHighlight(mode)
-    if baseLabel then
-        baseLabel.props.textColor = mode == "base" and SELECTED_TEXT_COLOR or NORMAL_TEXT_COLOR
-    end
-    if appearanceLabel then
-        appearanceLabel.props.textColor = mode == "appearance" and SELECTED_TEXT_COLOR or NORMAL_TEXT_COLOR
-    end
+    if baseLabel then baseLabel.userData.setSelected(mode == "base") end
+    if appearanceLabel then appearanceLabel.userData.setSelected(mode == "appearance") end
     if root then root:update() end
 end
 
 local function setBaseItem(item)
     state.baseItem = item
-    setSlotItem(baseIcon, item)
+    setSlotItem(baseIcon, baseEnchantedBg, item)
 end
 
 local function setAppearanceItem(item)
     state.appearanceItem = item
-    setSlotItem(appearanceIcon, item)
+    setSlotItem(appearanceIcon, appearanceEnchantedBg, item)
     if not state.nameEdited then setNameText(getItemName(item)) end
 end
 
@@ -208,38 +278,23 @@ end
 local function makeNameField()
     nameEdit = I.UIToolkit.Components.textEdit({
         default = state.nameText,
+        placeholder = l10n("new_item_name_placeholder"),
         width = NAME_INPUT_WIDTH,
         onValueChanged = function(value)
             state.nameEdited = true
             state.nameText = value or ""
         end,
     })
+    trackTextEditFocus(nameEdit)
 
-    return {
-        name = "name_group",
-        type = ui.TYPE.Flex,
-        props = {
-            horizontal = false,
-            autoSize = true,
-            align = ui.ALIGNMENT.Start,
-            arrange = ui.ALIGNMENT.Start,
-        },
-        content = ui.content {
-            {
-                name = "name_label",
-                template = I.MWUI.templates.textNormal,
-                props = { text = l10n("label_new_item_name") },
-            },
-            INTERVAL,
-            nameEdit.element,
-        },
-    }
+    return nameEdit.element
 end
 
 local function makeButton(name, labelKey, onClick)
     local button = I.UIToolkit.Components.textButton({
         name = name,
         text = l10n(labelKey),
+        background = { opacity = 0 },
         onClick = onClick,
     })
 
@@ -247,7 +302,7 @@ local function makeButton(name, labelKey, onClick)
 end
 
 local function buildIconRow()
-    local baseSlotIcon, baseSlotLabel, baseSlot = makeItemSlot("base_slot", "label_base", function()
+    local baseSlotIcon, baseSlotEnchantedBg, baseSlotLabel, baseSlot = makeItemSlot("base_slot", "label_base", function()
         picker.open("base", state.appearanceItem, state.appearanceItem, setBaseItem, function()
             setSlotHighlight(nil)
         end)
@@ -255,7 +310,7 @@ local function buildIconRow()
     end, function()
         return state.baseItem
     end)
-    local appearanceSlotIcon, appearanceSlotLabel, appearanceSlot = makeItemSlot("appearance_slot", "label_appearance", function()
+    local appearanceSlotIcon, appearanceSlotEnchantedBg, appearanceSlotLabel, appearanceSlot = makeItemSlot("appearance_slot", "label_appearance", function()
         picker.open("appearance", state.baseItem, state.baseItem, setAppearanceItem, function()
             setSlotHighlight(nil)
         end)
@@ -265,7 +320,9 @@ local function buildIconRow()
     end)
 
     baseIcon = baseSlotIcon
+    baseEnchantedBg = baseSlotEnchantedBg
     appearanceIcon = appearanceSlotIcon
+    appearanceEnchantedBg = appearanceSlotEnchantedBg
     baseLabel = baseSlotLabel
     appearanceLabel = appearanceSlotLabel
 
@@ -377,11 +434,14 @@ close = function()
     if not root then return end
     if picker.isOpen() then picker.dismiss() end
     root:destroy()
-    if I.UTKTooltips then I.UTKTooltips.setTooltip(nil) end
+    I.UTKTooltips.setTooltip(nil)
     root = nil
+    textInputFocused = false
     nameEdit = nil
     baseIcon = nil
+    baseEnchantedBg = nil
     appearanceIcon = nil
+    appearanceEnchantedBg = nil
     baseLabel = nil
     appearanceLabel = nil
     state.baseItem = nil
@@ -400,6 +460,7 @@ return {
     close = close,
     toggle = toggle,
     isOpen = isOpen,
+    isTextInputFocused = function() return textInputFocused end,
     setBaseItem = setBaseItem,
     setAppearanceItem = setAppearanceItem,
 }

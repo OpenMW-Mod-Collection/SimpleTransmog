@@ -12,10 +12,9 @@ deps.checkAll("Simple Transmog", {
         plugin = "UIToolkit.omwscripts",
         interface = I.UIToolkit,
         minVersion = 5,
-        curVersion = I.UIToolkit and I.UIToolkit.version or -1,
+        curVersion = I.UIToolkit.version,
     },
 })
-if not I.UIToolkit then return end
 
 local menu = require("scripts.SimpleTransmog.ui.menu")
 local picker = require("scripts.SimpleTransmog.ui.picker")
@@ -31,17 +30,28 @@ if not input.actions[config.actionKey] then
     })
 end
 
+local function isTyping()
+    if picker.isOpen() then return picker.isTextInputFocused() == true end
+    if menu.isOpen() then return menu.isTextInputFocused() == true end
+    return false
+end
+
+local function canOpen()
+    return I.UI.getMode() == nil
+end
+
 local function closeAll()
+    if isTyping() then return end
     if picker.isOpen() then picker.dismiss() end
     if menu.isOpen() then menu.close() end
 end
 
 input.registerActionHandler(config.actionKey, async:callback(function(value)
-    if not value or not I.UIToolkit then return end
+    if not value then return end
 
     if picker.isOpen() or menu.isOpen() then
         closeAll()
-    elseif not I.UI.getMode() then
+    elseif not isTyping() and canOpen() then
         menu.open()
     end
 end))

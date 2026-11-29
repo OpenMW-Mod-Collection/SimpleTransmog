@@ -1,10 +1,10 @@
-- [ ] UI opens when writing in console
-- [ ] UI closes when typing in the inputs
-- [ ] Can't open UI from Inventory
-- [ ] fix the picker size so it would look nice
-- [ ] filter works strangely (typing C filters in Fargoth's Ring)
-- [ ] draw enchanted BG behind icons of enchanted items both in the list and icon boxes
-- [ ] correct colors for clicking on the columns for sorting
+- [x] UI closes when typing in the inputs
+- [x] fix the picker size so it would look nice
+- [x] filter works strangely (typing C filters in Fargoth's Ring)
+- [x] draw enchanted BG behind icons of enchanted items both in the list and icon boxes
+- [x] correct colors for clicking on the columns for sorting
+- [x] make same weight sorted items sort alphabetically
+- [x] buttons have solid background when the window background is transparent
 
 - [ ] actual transmogging logic
 - [ ] untrasmogging

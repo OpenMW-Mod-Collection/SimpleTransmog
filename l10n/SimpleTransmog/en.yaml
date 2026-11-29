@@ -22,8 +22,8 @@ mode_revert: Revert
 label_base: Base
 label_appearance: Appearance
 label_transmogged_item: Transmogged item
-label_new_item_name: New item name
-button_create: Create
+new_item_name_placeholder: New item name
+button_create: Transmog
 button_revert: Revert
 button_cancel: Cancel
 
@@ -36,7 +36,6 @@ status_reverted: Transmog reverted.
 status_error: Transmog failed.
 
 picker_name: Select item
-label_filter: Filter
 picker_filter_placeholder: Filter items
 yes: Yes
 no: No
@@ -47,5 +46,3 @@ col_type: Type
 col_enchanted: Enchanted
 col_weight: Weight
 col_value: Value
-sort_ascending: " ^"
-sort_descending: " v"

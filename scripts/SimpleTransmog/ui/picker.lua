@@ -11,6 +11,7 @@ local I = require("openmw.interfaces")
 
 local config = require("scripts.SimpleTransmog.config")
 local commonUI = require("scripts.SimpleTransmog.utils.commonUI")
+local enchantedIcon = require("scripts.SimpleTransmog.utils.enchantedIcon")
 local settingsCache = require("scripts.SimpleTransmog.utils.settingsCache")
 local ColumnItem = require("scripts.UIToolkit.components.list_items.column_item")
 
@@ -18,10 +19,28 @@ local v2 = util.vector2
 local l10n = core.l10n(config.l10nContext)
 local settings = settingsCache.new(storage.globalSection(config.settingsSectionKey), async)
 
-local LIST_SIZE = v2(420, 320)
+local NORMAL_TEXT_COLOR = I.MWUI.templates.textNormal.props.textColor
+local function gmstColor(name, fallback)
+    local value = core.getGMST(name)
+    return value and util.color.commaString(value) or fallback
+end
+local HOVER_TEXT_COLOR = gmstColor("FontColor_color_normal_over", NORMAL_TEXT_COLOR)
+local PRESSED_TEXT_COLOR = gmstColor("FontColor_color_normal_pressed", HOVER_TEXT_COLOR)
+local SELECTED_TEXT_COLOR = gmstColor("FontColor_color_link", NORMAL_TEXT_COLOR)
+local SELECTED_HOVER_TEXT_COLOR = gmstColor("FontColor_color_link_over", HOVER_TEXT_COLOR)
+local SELECTED_PRESSED_TEXT_COLOR = gmstColor("FontColor_color_link_pressed", PRESSED_TEXT_COLOR)
+local SORT_ICON_COLOR = util.color.rgb(1, 0.8, 0.2)
+
+local SORT_ASC_TEXTURE = ui.texture { path = "icons/UIToolkit/sort_asc.dds" }
+local SORT_DESC_TEXTURE = ui.texture { path = "icons/UIToolkit/sort_desc.dds" }
+local SORT_DEFAULT_TEXTURE = ui.texture { path = "icons/UIToolkit/sort_default.dds" }
+local SORT_ICON_SIZE = 16
+local SORT_ICON_GAP = 4
+
+local LIST_SIZE = v2(620, 420)
 local PICKER_ROW_HEIGHT = 32
 local FILTER_WIDTH = LIST_SIZE.x - 72
-local FILTER_GAP = v2(6, 0)
+local FILTER_BUTTON_GAP = v2(4, 0)
 local ROW_GAP = v2(0, 8)
 local HORIZONTAL_PADDING = v2(8, 0)
 local VERTICAL_PADDING = v2(0, 8)
@@ -37,8 +56,8 @@ local LIST_CONTENT_WIDTH = LIST_SIZE.x - SCROLL_WIDTH - theme.Sizes.standardGap
     - 2 * (theme.Sizes.padding + theme.Sizes.border)
 
 local COLUMN_ICON_WIDTH = PICKER_ROW_HEIGHT
-local COLUMN_ENCHANTED_WIDTH = 1.5 * PICKER_ROW_HEIGHT
-local COLUMN_WEIGHT_WIDTH = 1.5 * PICKER_ROW_HEIGHT
+local COLUMN_ENCHANTED_WIDTH = 3.5 * PICKER_ROW_HEIGHT
+local COLUMN_WEIGHT_WIDTH = 3 * PICKER_ROW_HEIGHT
 local COLUMN_VALUE_WIDTH = 2 * PICKER_ROW_HEIGHT
 local COLUMN_NAME_WIDTH = LIST_CONTENT_WIDTH - COLUMN_ICON_WIDTH
     - COLUMN_ENCHANTED_WIDTH - COLUMN_WEIGHT_WIDTH - COLUMN_VALUE_WIDTH
@@ -57,17 +76,22 @@ local SORT_KEYS = {
 }
 local sortColumn = "name"
 local sortAscending = true
-local headerLabels = {}
+local headerCells = {}
+local headerTexts = {}
+local headerIcons = {}
+local headerHovered = {}
+local headerPressed = {}
 local filterValue = ""
 local setSort
 
 local CONTENT_SIZE = v2(
     LIST_SIZE.x + HORIZONTAL_PADDING.x * 2,
-    LIST_SIZE.y + FILTER_HEIGHT + HEADER_HEIGHT + BUTTON_HEIGHT + ROW_GAP.y * 3 + VERTICAL_PADDING.y * 2
+    LIST_SIZE.y + HEADER_HEIGHT + BUTTON_HEIGHT + ROW_GAP.y * 2 + VERTICAL_PADDING.y * 2
 )
 
 local root
 local list
+local textInputFocused = false
 local filterEdit
 local allRows
 local onSelect
@@ -83,7 +107,12 @@ local function destroyPicker()
     list = nil
     filterEdit = nil
     allRows = nil
-    headerLabels = {}
+    headerCells = {}
+    headerTexts = {}
+    headerIcons = {}
+    headerHovered = {}
+    headerPressed = {}
+    textInputFocused = false
     filterValue = ""
 end
 
@@ -95,27 +124,74 @@ local function sortRows()
         local left, right = a[key], b[key]
         if type(left) == "function" then left = left() end
         if type(right) == "function" then right = right() end
-        if left == right then return tostring(a.id) < tostring(b.id) end
+        if left == right then
+            local nameA = a.filterText or tostring(a.name):lower()
+            local nameB = b.filterText or tostring(b.name):lower()
+            if nameA ~= nameB then return nameA < nameB end
+            return tostring(a.id) < tostring(b.id)
+        end
         if sortAscending then return left < right end
         return left > right
     end)
 end
 
 local function headerText(column)
-    local text = l10n(HEADER_LABEL_KEYS[column])
-    if column == sortColumn then
-        text = text .. l10n(sortAscending and "sort_ascending" or "sort_descending")
-    end
-    return text
+    return l10n(HEADER_LABEL_KEYS[column])
 end
 
-local function refreshHeaderLabels()
+local function headerColor(column)
+    local selected = column == sortColumn
+    if headerPressed[column] then
+        return selected and SELECTED_PRESSED_TEXT_COLOR or PRESSED_TEXT_COLOR
+    end
+    if headerHovered[column] then
+        return selected and SELECTED_HOVER_TEXT_COLOR or HOVER_TEXT_COLOR
+    end
+    return selected and SELECTED_TEXT_COLOR or NORMAL_TEXT_COLOR
+end
+
+local function sortIconResource(column)
+    if column ~= sortColumn then return SORT_DEFAULT_TEXTURE end
+    return sortAscending and SORT_ASC_TEXTURE or SORT_DESC_TEXTURE
+end
+
+local function paintHeader(column)
+    local text = headerTexts[column]
+    if not text then return end
+    text.props.textColor = headerColor(column)
+    if root then root:update() end
+end
+
+local function refreshHeaders()
     local changed = false
-    for column, layout in pairs(headerLabels) do
-        if layout and layout.props then
-            local text = headerText(column)
-            if layout.props.text ~= text then
-                layout.props.text = text
+    for column, text in pairs(headerTexts) do
+        local icon = headerIcons[column]
+        local label = headerText(column)
+        local color = headerColor(column)
+        local resource = sortIconResource(column)
+        local visible = column == sortColumn
+
+        if text.props.text ~= label then
+            text.props.text = label
+            changed = true
+        end
+        if text.props.textColor ~= color then
+            text.props.textColor = color
+            changed = true
+        end
+        if icon then
+            if icon.props.resource ~= resource then
+                icon.props.resource = resource
+                changed = true
+            end
+            if icon.props.visible ~= visible then
+                icon.props.visible = visible
+                changed = true
+            end
+            local iconWidth = visible and SORT_ICON_SIZE or 0
+            local currentSize = icon.props.size
+            if not currentSize or currentSize.x ~= iconWidth or currentSize.y ~= iconWidth then
+                icon.props.size = v2(iconWidth, iconWidth)
                 changed = true
             end
         end
@@ -143,6 +219,30 @@ local function applyFilter(value)
     list:setItems(filtered)
 end
 
+local function trackTextEditFocus(component)
+    local layout = component and component.element and component.element.layout
+    local editLayout = layout and layout.content and layout.content[1]
+    local edit = editLayout and (editLayout.layout or editLayout)
+    if not edit then return end
+
+    local events = edit.events or {}
+    local onFocusGain = events.focusGain
+    local onFocusLoss = events.focusLoss
+
+    events.focusGain = async:callback(function(...)
+        textInputFocused = true
+        if onFocusGain then onFocusGain(...) end
+    end)
+    events.focusLoss = async:callback(function(...)
+        textInputFocused = false
+        if onFocusLoss then onFocusLoss(...) end
+    end)
+    edit.events = events
+
+    if editLayout.layout then editLayout:update() end
+    component.element:update()
+end
+
 setSort = function(column)
     if not SORT_KEYS[column] then return end
 
@@ -154,7 +254,7 @@ setSort = function(column)
     end
 
     sortRows()
-    refreshHeaderLabels()
+    refreshHeaders()
     applyFilter(filterValue)
 end
 
@@ -164,6 +264,7 @@ local function createFilter()
         width = FILTER_WIDTH,
         onValueChanged = applyFilter,
     }
+    trackTextEditFocus(filterEdit)
     return filterEdit.element
 end
 
@@ -171,6 +272,7 @@ local function createCancelButton()
     local button = I.UIToolkit.Components.textButton {
         name = "picker_cancel_button",
         text = l10n("button_cancel"),
+        background = { opacity = 0 },
         onClick = close,
     }
     return button.element
@@ -184,18 +286,85 @@ local function makeInterval(size)
 end
 
 local function makeHeaderCell(name, column, x, width, textAlignH)
-    return {
-        name = name,
+    local align = textAlignH or ui.ALIGNMENT.Start
+    local visible = column == sortColumn
+    local color = headerColor(column)
+
+    local text = {
+        name = name .. "_text",
         template = I.MWUI.templates.textNormal,
         props = {
             text = headerText(column),
+            textColor = color,
+            autoSize = true,
+            textAlignV = ui.ALIGNMENT.Center,
+            textAlignH = align,
+            ignorePointerEvents = true,
+        },
+    }
+
+    local gap = makeInterval(v2(SORT_ICON_GAP, 0))
+    gap.props.ignorePointerEvents = true
+
+    local icon = {
+        name = name .. "_sort_icon",
+        type = ui.TYPE.Image,
+        props = {
+            resource = sortIconResource(column),
+            color = SORT_ICON_COLOR,
+            size = visible and v2(SORT_ICON_SIZE, SORT_ICON_SIZE) or v2(0, 0),
+            visible = visible,
+            ignorePointerEvents = true,
+        },
+    }
+
+    local items = align == ui.ALIGNMENT.End and { icon, gap, text } or { text, gap, icon }
+
+    return {
+        name = name,
+        type = ui.TYPE.Widget,
+        props = {
             position = v2(x, 0),
             size = v2(width, HEADER_HEIGHT),
-            autoSize = false,
-            textAlignV = ui.ALIGNMENT.Center,
-            textAlignH = textAlignH or ui.ALIGNMENT.Start,
+        },
+        userData = {
+            textLayout = text,
+            iconLayout = icon,
+        },
+        content = ui.content {
+            {
+                name = name .. "_group",
+                type = ui.TYPE.Flex,
+                props = {
+                    horizontal = true,
+                    autoSize = true,
+                    align = align,
+                    arrange = ui.ALIGNMENT.Center,
+                    ignorePointerEvents = true,
+                },
+                content = ui.content(items),
+            },
         },
         events = {
+            focusGain = async:callback(function()
+                headerHovered[column] = true
+                paintHeader(column)
+            end),
+            focusLoss = async:callback(function()
+                headerHovered[column] = nil
+                headerPressed[column] = nil
+                paintHeader(column)
+            end),
+            mousePress = async:callback(function(data)
+                if not data or data.button ~= 1 then return end
+                headerPressed[column] = true
+                paintHeader(column)
+            end),
+            mouseRelease = async:callback(function(data)
+                if not data or data.button ~= 1 then return end
+                headerPressed[column] = nil
+                paintHeader(column)
+            end),
             mouseClick = async:callback(function()
                 if setSort then setSort(column) end
             end),
@@ -216,14 +385,14 @@ local function buildHeaderRow()
             size = v2(LIST_CONTENT_WIDTH, HEADER_HEIGHT),
             position = v2(
                 HORIZONTAL_PADDING.x + theme.Sizes.padding + theme.Sizes.border,
-                VERTICAL_PADDING.y + FILTER_HEIGHT + ROW_GAP.y
+                VERTICAL_PADDING.y
             ),
         },
         content = ui.content {
             makeHeaderCell("picker_header_name", "name", nameX, COLUMN_NAME_WIDTH, ui.ALIGNMENT.Start),
-            makeHeaderCell("picker_header_enchanted", "enchanted", enchantedX, COLUMN_ENCHANTED_WIDTH, ui.ALIGNMENT.Center),
-            makeHeaderCell("picker_header_weight", "weight", weightX, COLUMN_WEIGHT_WIDTH, ui.ALIGNMENT.End),
-            makeHeaderCell("picker_header_value", "value", valueX, COLUMN_VALUE_WIDTH, ui.ALIGNMENT.End),
+            makeHeaderCell("picker_header_enchanted", "enchanted", enchantedX, COLUMN_ENCHANTED_WIDTH, ui.ALIGNMENT.Start),
+            makeHeaderCell("picker_header_weight", "weight", weightX, COLUMN_WEIGHT_WIDTH, ui.ALIGNMENT.Start),
+            makeHeaderCell("picker_header_value", "value", valueX, COLUMN_VALUE_WIDTH, ui.ALIGNMENT.Start),
         },
     }
 end
@@ -235,26 +404,6 @@ local function buildContent()
             type = ui.TYPE.Widget,
             props = { size = CONTENT_SIZE },
             content = ui.content {
-                {
-                    name = "picker_filter_row",
-                    type = ui.TYPE.Flex,
-                    props = {
-                        horizontal = true,
-                        autoSize = true,
-                        position = v2(HORIZONTAL_PADDING.x, VERTICAL_PADDING.y),
-                        align = ui.ALIGNMENT.Start,
-                        arrange = ui.ALIGNMENT.Center,
-                    },
-                    content = ui.content {
-                        {
-                            name = "picker_filter_label",
-                            template = I.MWUI.templates.textNormal,
-                            props = { text = l10n("label_filter") },
-                        },
-                        makeInterval(FILTER_GAP),
-                        createFilter(),
-                    },
-                },
                 buildHeaderRow(),
                 {
                     name = "picker_list_holder",
@@ -263,13 +412,13 @@ local function buildContent()
                         size = LIST_SIZE,
                         position = v2(
                             HORIZONTAL_PADDING.x,
-                            VERTICAL_PADDING.y + FILTER_HEIGHT + ROW_GAP.y + HEADER_HEIGHT + ROW_GAP.y
+                            VERTICAL_PADDING.y + HEADER_HEIGHT + ROW_GAP.y
                         ),
                     },
                     content = ui.content { list.element },
                 },
                 {
-                    name = "picker_button_row",
+                    name = "picker_action_row",
                     type = ui.TYPE.Flex,
                     props = {
                         horizontal = true,
@@ -277,13 +426,16 @@ local function buildContent()
                         size = v2(LIST_SIZE.x, BUTTON_HEIGHT),
                         position = v2(
                             HORIZONTAL_PADDING.x,
-                            VERTICAL_PADDING.y + FILTER_HEIGHT + ROW_GAP.y + HEADER_HEIGHT
-                                + ROW_GAP.y + LIST_SIZE.y + ROW_GAP.y
+                            VERTICAL_PADDING.y + HEADER_HEIGHT + ROW_GAP.y + LIST_SIZE.y + ROW_GAP.y
                         ),
                         align = ui.ALIGNMENT.End,
                         arrange = ui.ALIGNMENT.Center,
                     },
-                    content = ui.content { createCancelButton() },
+                    content = ui.content {
+                        createFilter(),
+                        makeInterval(FILTER_BUTTON_GAP),
+                        createCancelButton(),
+                    },
                 },
             },
         },
@@ -311,15 +463,19 @@ end
 
 local HEADER_COLUMN_ORDER = { "name", "enchanted", "weight", "value" }
 
-local function captureHeaderLabels()
+local function captureHeaderCells()
     if not root or not root.body then return end
 
     local pickerContent = root.body.content[1].content[1]
-    local headerContent = pickerContent.content[2].content
+    local headerContent = pickerContent.content[1].content
     for i = 1, #HEADER_COLUMN_ORDER do
-        headerLabels[HEADER_COLUMN_ORDER[i]] = headerContent[i]
+        local column = HEADER_COLUMN_ORDER[i]
+        local cell = headerContent[i]
+        headerCells[column] = cell
+        headerTexts[column] = cell.userData.textLayout
+        headerIcons[column] = cell.userData.iconLayout
     end
-    refreshHeaderLabels()
+    refreshHeaders()
 end
 
 local function finishClose(notifyMenu)
@@ -342,7 +498,7 @@ local function dismiss()
     finishClose(false)
 end
 
-local TOOLTIP_TYPES = I.UTKTooltips and I.UTKTooltips.TYPE or {}
+local TOOLTIP_TYPES = I.UTKTooltips.TYPE
 
 local function sameType(baseRecord, record)
     return record.type == baseRecord.type
@@ -429,8 +585,7 @@ local function buildRows(baseItem, excludedItem)
                     name = name .. " (" .. item.count .. ")"
                 end
 
-                local itemType = tostring(record.type)
-                local enchanted = (record.enchant or "") ~= ""
+                local enchanted = record.enchant ~= nil
                 local enchantedText = enchanted and l10n("yes") or l10n("no")
 
                 rows[#rows + 1] = {
@@ -438,11 +593,9 @@ local function buildRows(baseItem, excludedItem)
                     item = item,
                     icon = record.icon,
                     name = name,
-                    itemType = itemType,
                     enchanted = function() return enchantedText end,
                     enchantedValue = enchanted and 1 or 0,
-                    filterText = (name .. " " .. itemType .. " " .. enchantedText .. " "
-                        .. (record.enchant or "") .. (enchanted and " enchanted" or "")):lower(),
+                    filterText = name:lower(),
                     weight = record.weight or 0,
                     value = record.value or 0,
                     tooltip = {
@@ -459,29 +612,50 @@ local function buildRows(baseItem, excludedItem)
     return rows
 end
 
+local function renderIconWithEnchantment(data, cfg, height)
+    local icon = ColumnItem.renderIcon(data, cfg, height)
+    local iconImage = icon.content[1]
+    iconImage.props.anchor = v2(0.5, 0.5)
+    iconImage.props.relativePosition = v2(0.5, 0.5)
+
+    local width = cfg.width or height
+    local background = enchantedIcon.makeBackground(v2(width, height), data.enchantedValue == 1, v2(0.5, 0.5))
+
+    return {
+        name = "icon_cell",
+        type = ui.TYPE.Widget,
+        props = { size = v2(width, height) },
+        content = ui.content { background, icon },
+    }
+end
+
 local function createList(baseItem, excludedItem)
 
     local provider = ColumnItem:new()
     provider:init({
-        { id = "icon", render = ColumnItem.renderIcon, width = COLUMN_ICON_WIDTH, arg = { sz = COLUMN_ICON_WIDTH } },
-        { id = "name", render = ColumnItem.renderText },
+        { id = "icon", render = renderIconWithEnchantment, width = COLUMN_ICON_WIDTH, arg = { sz = COLUMN_ICON_WIDTH } },
+        {
+            id = "name",
+            render = ColumnItem.renderText,
+            arg = { textAlignH = ui.ALIGNMENT.Start },
+        },
         {
             id = "enchanted",
             render = ColumnItem.renderText,
             width = COLUMN_ENCHANTED_WIDTH,
-            arg = { textAlignH = ui.ALIGNMENT.Center },
+            arg = { textAlignH = ui.ALIGNMENT.Start },
         },
         {
             id = "weight",
             render = ColumnItem.renderText,
             width = COLUMN_WEIGHT_WIDTH,
-            arg = { textAlignH = ui.ALIGNMENT.End },
+            arg = { textAlignH = ui.ALIGNMENT.Start },
         },
         {
             id = "value",
             render = ColumnItem.renderText,
             width = COLUMN_VALUE_WIDTH,
-            arg = { textAlignH = ui.ALIGNMENT.End },
+            arg = { textAlignH = ui.ALIGNMENT.Start },
         },
     }, PICKER_ROW_HEIGHT)
 
@@ -508,7 +682,7 @@ local function open(_mode, baseItem, excludedItem, callback, closeCallback)
 
     createList(baseItem, excludedItem)
     root = createWindow(buildContent())
-    captureHeaderLabels()
+    captureHeaderCells()
 
     opened = true
 end
@@ -522,5 +696,6 @@ return {
     close = close,
     dismiss = dismiss,
     isOpen = isOpen,
+    isTextInputFocused = function() return textInputFocused end,
     getItemTooltip = getItemTooltip,
 }
