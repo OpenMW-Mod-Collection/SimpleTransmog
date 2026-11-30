@@ -6,7 +6,13 @@ Over the time we had somewhat working Transmog mods, but they always were either
 
 - Seamless vanilla-looking UI
 - As simple as it gets: you just press the UI keybind, select 2 items and merge them
-- Option to un-transmog any item
+- Option to un-transmog any item (destroyed Appearance items won't be refunded)
+
+You're allowed to transmog any equipment into any other equipment of the same slot. By default, weapons are limited to the same weapon type for consistent animations, but it can be changed in the settings.
+
+## Requirements
+
+- [UI Toolkit](https://www.nexusmods.com/morrowind/mods/60303) - load before this mod
 
 ## Credits
 
