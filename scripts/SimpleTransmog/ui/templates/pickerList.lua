@@ -17,6 +17,7 @@ local util = require("openmw.util")
 local enchantedIcon = require("scripts.SimpleTransmog.ui.templates.enchantedIcon")
 local settingsCache = require("scripts.SimpleTransmog.utils.settingsCache")
 local itemSafety = require("scripts.SimpleTransmog.utils.itemSafety")
+local itemSlots = require("scripts.SimpleTransmog.utils.itemSlots")
 local itemList = require("scripts.SimpleTransmog.ui.templates.itemList")
 local transmog = require("scripts.SimpleTransmog.transmog")
 
@@ -84,6 +85,10 @@ local function sameType(baseRecord, record)
     return record.type == baseRecord.type
 end
 
+local function sameArmorSlot(baseRecord, record)
+    return itemSlots.sameSlot(types.Armor, baseRecord.type, record.type)
+end
+
 local function getHandlers()
     if handlers then return handlers end
 
@@ -91,7 +96,7 @@ local function getHandlers()
     handlers = {
         [types.Armor] = {
             tooltipType = tooltipTypes.Armor,
-            matches = sameType,
+            matches = sameArmorSlot,
             typeText = function(record)
                 return l10n(ARMOR_SLOT_LABEL_KEYS[record.type])
             end,

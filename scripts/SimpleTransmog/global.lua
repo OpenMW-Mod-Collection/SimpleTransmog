@@ -4,6 +4,7 @@ local world = require('openmw.world')
 local types = require('openmw.types')
 
 local itemSafety = require('scripts.SimpleTransmog.utils.itemSafety')
+local itemSlots = require('scripts.SimpleTransmog.utils.itemSlots')
 
 local SUPPORTED_TYPES = {
     [types.Armor] = true,
@@ -24,7 +25,7 @@ local function isMatchingType(baseRecord, appearanceRecord, baseType, weaponMatc
     if baseType == types.Weapon and weaponMatching then
         return true
     end
-    return baseRecord.type == appearanceRecord.type
+    return itemSlots.sameSlot(baseType, baseRecord.type, appearanceRecord.type)
 end
 
 local function createDraft(baseType, baseRecord, appearanceRecord, name)
